@@ -204,6 +204,31 @@ Based on the original FreeCAD MeshToBody macro by NSUBB (DesignWeaver3D), adapte
 
 GPL-3.0-or-later
 
+## Additional Tools
+
+### Hole Detection (`detect_holes.py`)
+
+Detects cylindrical holes in tessellated STEP files (useful for analyzing converted meshes):
+
+```bash
+# Detect holes in specific diameter range
+python detect_holes.py model.step --min-diameter 4.0 --max-diameter 4.5
+
+# Save results to JSON
+python detect_holes.py model.step --min-diameter 3.0 --max-diameter 5.0 --output holes.json
+
+# Show help
+python detect_holes.py --help
+```
+
+**Features:**
+- Analyzes edge loops and fits circles using least-squares method
+- Handles tessellated surfaces (B-spline approximations from STL conversion)
+- Configurable diameter filtering and fitting error thresholds
+- Table and JSON output formats
+
+**Requirements:** `build123d`, `numpy`
+
 ## Links
 
 - **Original Macro Repository:** https://github.com/NSUBB/MeshToBody

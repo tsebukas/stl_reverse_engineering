@@ -9,28 +9,58 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **Original Repository**: https://github.com/NSUBB/MeshToBody
 **Forum Thread**: https://forum.freecad.org/viewtopic.php?t=101189
 
-## Running the Tool
+## Development Commands
 
-### Quick Usage
+### Running MeshToBody CLI
 
 ```batch
-# Windows
+# Windows - Use wrapper (auto-detects FreeCAD)
 meshtobody.bat input.stl
 meshtobody.bat *.stl
 
-# Linux/Mac
+# Linux/Mac - Use wrapper (auto-detects FreeCAD)
 ./meshtobody.sh input.stl
 ./meshtobody.sh *.stl
+
+# Direct Python execution for debugging
+"C:\Program Files\FreeCAD 1.0\bin\python.exe" meshtobody_cli.py input.stl
 ```
 
-### Direct Python Execution
+### Running Hole Detection Tool
 
+```bash
+# Basic hole detection
+python detect_holes.py model.step --min-diameter 4.0 --max-diameter 4.5
+
+# With JSON output
+python detect_holes.py model.step --min-diameter 3.0 --max-diameter 5.0 --output holes.json
+
+# Custom error threshold
+python detect_holes.py model.step --max-error 0.01
+
+# Windows with full Python path
+"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" detect_holes.py model.step
+```
+
+### Testing
+
+Manual testing workflow:
 ```batch
-# Windows
-"C:\Program Files\FreeCAD 1.0\bin\python.exe" meshtobody_cli.py input.stl
+# Test MeshToBody conversion
+meshtobody.bat test.stl
 
-# Linux
-freecad-python3 meshtobody_cli.py input.stl
+# Test batch processing
+meshtobody.bat *.stl
+
+# Test different formats
+meshtobody.bat test.stl -f fcstd
+meshtobody.bat test.stl -f iges
+
+# Test large meshes (if available)
+meshtobody.bat large_mesh.stl --no-skip-large
+
+# Test hole detection on converted STEP files
+python detect_holes.py converted.step --min-diameter 3.0 --max-diameter 5.0
 ```
 
 ## Architecture
@@ -40,28 +70,32 @@ freecad-python3 meshtobody_cli.py input.stl
 - `meshtobody_cli.py` - Main Python script (runs with FreeCAD Python)
 - `meshtobody.bat` - Windows wrapper (auto-detects FreeCAD installation)
 - `meshtobody.sh` - Linux/Mac wrapper (auto-detects FreeCAD installation)
+- `detect_holes.py` - Cylindrical hole detection tool for STEP files
 - `README.md` - User documentation
 - `CLAUDE.md` - This file
 
 ### Entry Points
 
 1. **main()** - CLI entry point (meshtobody_cli.py:448)
-   - Parses arguments
-   - Validates input files
-   - Determines output format
+   - Parses arguments using argparse
+   - Validates input files exist and are readable
+   - Determines output format and filenames
    - Calls process_files()
+   - Returns appropriate exit codes (0=success, 1=failure)
 
-2. **process_files()** - Batch processor (meshtobody_cli.py:405)
-   - Processes each input file independently
-   - Generates output filename for each input
-   - Creates separate FreeCAD document per file
+2. **process_files()** - Batch processor
+   - Processes each input file independently in separate FreeCAD documents
+   - Sorts files by complexity (component count, then facet count)
+   - Generates output filename for each input (auto-naming)
+   - Tracks success/failure statistics
    - Calls process_single_file() for each
 
-3. **process_single_file()** - Single file handler (meshtobody_cli.py:360)
-   - Creates new FreeCAD document
-   - Loads mesh
-   - Converts to solid
-   - Exports to specified format
+3. **process_single_file()** - Single file handler
+   - Creates new FreeCAD document per file
+   - Loads mesh using load_mesh_file()
+   - Converts to solid via convert_single_mesh()
+   - Exports to specified format via export_document()
+   - Handles cleanup on both success and failure paths
 
 ### Conversion Pipeline
 
@@ -102,9 +136,11 @@ The conversion follows a multi-stage pipeline for each mesh:
 - Allows parallel processing in the future
 
 **Filename generation**:
-- `input.stl` → `input.step` (default)
-- `input.stl -f stl` → `input_solid.stl` (avoids overwriting)
-- `input.stl -f fcstd` → `input.FCStd`
+- `input.stl` → `input.step` (default STEP format)
+- `input.stl -f stl` → `input_solid.stl` (avoids overwriting input)
+- `input.stl -f fcstd` → `input.FCStd` (FreeCAD native format)
+- `input.stl -f iges` → `input.iges` (legacy CAD format)
+- Special characters in filenames are sanitized for compatibility
 
 ### Cleanup Strategy
 
@@ -126,10 +162,10 @@ The tool maintains clean state:
 
 ### CLI & Batch Processing
 - `main()` - Argument parsing and file validation (meshtobody_cli.py:448)
-- `process_files()` - Batch file processor (meshtobody_cli.py:405)
-- `process_single_file()` - Single file handler (meshtobody_cli.py:360)
-- `export_document()` - Multi-format export (meshtobody_cli.py:290)
-- `load_mesh_file()` - Mesh loading (meshtobody_cli.py:270)
+- `process_files()` - Batch file processor with complexity-based sorting
+- `process_single_file()` - Single file handler with error recovery
+- `export_document()` - Multi-format export (STEP, FCStd, STL, IGES)
+- `load_mesh_file()` - Mesh loading with format auto-detection
 
 ### Core Conversion (from original macro)
 - `convert_single_mesh()` - Single mesh conversion with strategy selection
@@ -141,6 +177,8 @@ The tool maintains clean state:
 - `cleanup_interims()` - Removes temporary objects from document
 
 ## Dependencies
+
+### MeshToBody CLI (`meshtobody_cli.py`)
 
 Required FreeCAD modules (must use FreeCAD's Python):
 - `FreeCAD` - Core API
@@ -155,6 +193,19 @@ Standard Python modules:
 - `time` - Performance timing
 - `sys`, `os` - System utilities
 
+### Hole Detection (`detect_holes.py`)
+
+Required Python packages:
+- `build123d` - CAD modeling library
+- `numpy` - Numerical computing
+- `OCP.BRepAdaptor` - OpenCASCADE Python bindings (comes with build123d)
+
+Standard Python modules:
+- `argparse` - CLI argument parsing
+- `pathlib.Path` - Path manipulation
+- `json` - JSON serialization
+- `sys`, `math` - System utilities and math functions
+
 ## Wrapper Scripts
 
 ### Windows (meshtobody.bat)
@@ -168,20 +219,20 @@ Standard Python modules:
 - Checks common installation paths
 - Falls back to `FREECAD_PYTHON_ENV` environment variable
 
-## Testing
+## Version Information
 
-No automated test suite. Manual testing workflow:
-1. Run with sample STL files
-2. Verify output files are created
-3. Open output in FreeCAD/CAD software
-4. Check geometry quality
+- **Current Version**: 2.1.0 (2025-11-28)
+- **Python Shebang**: `#!/usr/bin/env python3`
+- **License**: GPL-3.0-or-later
+- **Original Author**: NSUBB (DesignWeaver3D)
 
-Test with:
-- Single file
-- Multiple files (batch)
-- Different formats (step, fcstd, stl, iges)
-- Large meshes (>10k facets)
-- Multi-component meshes
+## Development Environment
+
+- **Required FreeCAD Version**: 0.20 or later
+- **Python Version**: 3.x (must use FreeCAD's Python interpreter)
+- **Platform**: Cross-platform (Windows, Linux, Mac)
+
+No automated test suite. Use manual testing workflow documented above.
 
 ## Common Development Tasks
 
@@ -205,9 +256,11 @@ All core conversion logic is in the functions inherited from the original macro:
 
 ## Important Notes
 
-- Must use FreeCAD's Python interpreter (not system Python)
+- **Critical**: Must use FreeCAD's Python interpreter (not system Python)
 - All paths are resolved to absolute before passing to FreeCAD
-- Each file is processed in separate FreeCAD document
-- Output filenames are auto-generated from input names
-- STEP export uses `Import.export(bodies, path)` (not shapes)
-- Original mesh objects are deleted after successful conversion
+- Each file is processed in separate FreeCAD document (memory isolation)
+- Output filenames are auto-generated from input names (no overwrites)
+- STEP export uses `Import.export(bodies, path)` (exports bodies, not raw shapes)
+- Original mesh objects are deleted after successful conversion (memory cleanup)
+- Exit codes: 0 = success, 1 = failure (all files failed or invalid arguments)
+- Processing order: files sorted by complexity (component count, then facet count)
