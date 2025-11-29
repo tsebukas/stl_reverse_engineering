@@ -29,17 +29,23 @@ meshtobody.bat *.stl
 ### Running Hole Detection Tool
 
 ```bash
-# Basic hole detection
+# Default: Process all *.step files with M4 hole detection (4.0-4.5 mm)
+python detect_holes.py
+
+# Single file with specific diameter range
 python detect_holes.py model.step --min-diameter 4.0 --max-diameter 4.5
 
-# With JSON output
-python detect_holes.py model.step --min-diameter 3.0 --max-diameter 5.0 --output holes.json
+# Batch processing with JSON output (includes source filenames)
+python detect_holes.py --output all_holes.json
+
+# Custom diameter range for all files
+python detect_holes.py --min-diameter 3.0 --max-diameter 5.0
 
 # Custom error threshold
-python detect_holes.py model.step --max-error 0.01
+python detect_holes.py --max-error 0.01
 
 # Windows with full Python path
-"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" detect_holes.py model.step
+"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" detect_holes.py
 ```
 
 ### Testing
@@ -60,6 +66,7 @@ meshtobody.bat test.stl -f iges
 meshtobody.bat large_mesh.stl --no-skip-large
 
 # Test hole detection on converted STEP files
+python detect_holes.py  # Default: process all *.step files with M4 holes (4.0-4.5 mm)
 python detect_holes.py converted.step --min-diameter 3.0 --max-diameter 5.0
 ```
 

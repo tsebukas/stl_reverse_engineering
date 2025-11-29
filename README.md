@@ -211,21 +211,28 @@ GPL-3.0-or-later
 Detects cylindrical holes in tessellated STEP files (useful for analyzing converted meshes):
 
 ```bash
-# Detect holes in specific diameter range
+# Process all STEP files with default M4 hole size (4.0-4.5 mm)
+python detect_holes.py
+
+# Detect holes in specific diameter range for single file
 python detect_holes.py model.step --min-diameter 4.0 --max-diameter 4.5
 
-# Save results to JSON
-python detect_holes.py model.step --min-diameter 3.0 --max-diameter 5.0 --output holes.json
+# Save results to JSON with source filenames
+python detect_holes.py --output holes.json
+
+# Custom diameter range for all files
+python detect_holes.py --min-diameter 3.0 --max-diameter 5.0
 
 # Show help
 python detect_holes.py --help
 ```
 
 **Features:**
-- Analyzes edge loops and fits circles using least-squares method
-- Handles tessellated surfaces (B-spline approximations from STL conversion)
-- Configurable diameter filtering and fitting error thresholds
-- Table and JSON output formats
+- **Batch processing**: Automatically processes all `*.step` files in current directory if no file specified
+- **Default M4 holes**: Optimized for 4.0-4.5 mm diameter holes (common screw clearance)
+- **Circle fitting**: Uses least-squares method to detect holes in tessellated surfaces
+- **Multi-format output**: Console table and JSON with source filenames
+- **Configurable filtering**: Adjustable diameter range and fitting error thresholds
 
 **Requirements:** `build123d`, `numpy`
 

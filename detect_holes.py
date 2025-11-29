@@ -250,7 +250,8 @@ def save_holes_json(holes: List[Dict], output_path: str):
             'center': list(hole['center']),
             'axis': list(hole['axis']),
             'error': hole['error'],
-            'num_segments': hole['num_segments']
+            'num_segments': hole['num_segments'],
+            'source_file': hole.get('source_file', 'unknown')
         }
         json_holes.append(json_hole)
     
@@ -267,6 +268,7 @@ def main():
     """Main CLI entry point."""
     import argparse
     import sys
+    import glob
     from pathlib import Path
     
     parser = argparse.ArgumentParser(
@@ -274,15 +276,16 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
+  %(prog)s                                                   # Process all *.step files with Ø 4.0-4.5 mm
   %(prog)s model.step --min-diameter 4.0 --max-diameter 4.5
   %(prog)s model.step --min-diameter 3.0 --max-diameter 3.5 --output holes.json
         """)
     
-    parser.add_argument('step_file', help='Path to STEP file')
-    parser.add_argument('--min-diameter', type=float, default=0.5,
-                        help='Minimum hole diameter in mm (default: 0.5)')
-    parser.add_argument('--max-diameter', type=float, default=100.0,
-                        help='Maximum hole diameter in mm (default: 100.0)')
+    parser.add_argument('step_file', nargs='?', help='Path to STEP file (optional - processes all *.step files if not specified)')
+    parser.add_argument('--min-diameter', type=float, default=4.0,
+                        help='Minimum hole diameter in mm (default: 4.0)')
+    parser.add_argument('--max-diameter', type=float, default=4.5,
+                        help='Maximum hole diameter in mm (default: 4.5)')
     parser.add_argument('--max-error', type=float, default=0.02,
                         help='Maximum fitting error (default: 0.02)')
     parser.add_argument('--output', '-o', type=str,
@@ -290,52 +293,116 @@ Examples:
     
     args = parser.parse_args()
     
-    # Validate input file
-    step_path = Path(args.step_file)
-    if not step_path.exists():
-        print(f"Error: File not found: {step_path}")
-        sys.exit(1)
-    
     # Validate arguments
     if args.min_diameter >= args.max_diameter:
         print("Error: min-diameter must be less than max-diameter")
         sys.exit(1)
     
-    print(f"Analyzing: {step_path}")
+    # Determine files to process
+    if args.step_file:
+        # Single file specified
+        step_files = [Path(args.step_file)]
+        if not step_files[0].exists():
+            print(f"Error: File not found: {step_files[0]}")
+            sys.exit(1)
+    else:
+        # Find all *.step files in current directory
+        step_patterns = ['*.step', '*.stp', '*.STEP', '*.STP']
+        step_files_set = set()
+        for pattern in step_patterns:
+            step_files_set.update(Path('.').glob(pattern))
+        
+        step_files = list(step_files_set)
+        
+        if not step_files:
+            print("No STEP files found in current directory")
+            sys.exit(1)
+        
+        # Sort files alphabetically
+        step_files.sort()
+    
     print(f"Diameter range: {args.min_diameter:.1f} - {args.max_diameter:.1f} mm")
     print(f"Max fitting error: {args.max_error}")
     print()
     
-    try:
-        # Detect holes
-        holes = detect_cylindrical_holes(
-            str(step_path),
-            min_diameter=args.min_diameter,
-            max_diameter=args.max_diameter,
-            max_error=args.max_error
-        )
+    all_holes = []
+    success_count = 0
+    
+    for step_path in step_files:
+        print(f"Analyzing: {step_path}")
         
-        # Filter by diameter range
-        filtered_holes = [
-            hole for hole in holes
-            if args.min_diameter <= hole['diameter'] <= args.max_diameter
-        ]
+        try:
+            # Detect holes
+            holes = detect_cylindrical_holes(
+                str(step_path),
+                min_diameter=args.min_diameter,
+                max_diameter=args.max_diameter,
+                max_error=args.max_error
+            )
+            
+            # Filter by diameter range
+            filtered_holes = [
+                hole for hole in holes
+                if args.min_diameter <= hole['diameter'] <= args.max_diameter
+            ]
+            
+            # Add filename to each hole
+            for hole in filtered_holes:
+                hole['source_file'] = str(step_path.name)
+            
+            # Sort by Z coordinate, then by Y, then by X
+            filtered_holes.sort(key=lambda h: (h['center'][2], h['center'][1], h['center'][0]))
+            
+            # Print results for this file
+            if len(step_files) > 1:
+                print(f"  -> Found {len(filtered_holes)} holes")
+            else:
+                print_holes_table(filtered_holes, args.min_diameter, args.max_diameter)
+            
+            all_holes.extend(filtered_holes)
+            success_count += 1
+            
+        except Exception as e:
+            print(f"  -> Error: {e}")
+    
+    # Print summary for multiple files
+    if len(step_files) > 1:
+        print(f"\n=== SUMMARY ===")
+        print(f"Processed {success_count}/{len(step_files)} files successfully")
         
-        # Sort by Z coordinate, then by Y, then by X
-        filtered_holes.sort(key=lambda h: (h['center'][2], h['center'][1], h['center'][0]))
-        
-        # Print results
-        print_holes_table(filtered_holes, args.min_diameter, args.max_diameter)
-        
-        # Save to JSON if requested
-        if args.output:
-            save_holes_json(filtered_holes, args.output)
-        
-        return 0
-        
-    except Exception as e:
-        print(f"Error processing file: {e}")
-        return 1
+        if all_holes:
+            # Group by source file for summary
+            by_file = {}
+            for hole in all_holes:
+                filename = hole['source_file']
+                if filename not in by_file:
+                    by_file[filename] = []
+                by_file[filename].append(hole)
+            
+            print(f"\nDetected {len(all_holes)} holes total (Ø {args.min_diameter:.1f}-{args.max_diameter:.1f} mm):")
+            print()
+            print("File                                      Holes   Diameter (mm)      X          Y          Z")
+            print("-" * 95)
+            
+            hole_counter = 1
+            for filename in sorted(by_file.keys()):
+                file_holes = by_file[filename]
+                for i, hole in enumerate(file_holes):
+                    c = hole['center']
+                    if i == 0:
+                        file_display = filename[:40]
+                    else:
+                        file_display = ""
+                    print(f"{file_display:<40} {hole_counter:3d}        {hole['diameter']:.3f}      {c[0]:7.2f}    {c[1]:7.2f}    {c[2]:7.2f}")
+                    hole_counter += 1
+        else:
+            print(f"No holes detected (Ø {args.min_diameter:.1f}-{args.max_diameter:.1f} mm)")
+    
+    # Save to JSON if requested
+    if args.output:
+        save_holes_json(all_holes, args.output)
+    
+    return 0 if success_count > 0 else 1
 
 
 if __name__ == "__main__":
