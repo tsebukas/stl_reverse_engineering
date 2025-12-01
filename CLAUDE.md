@@ -48,6 +48,26 @@ python detect_holes.py --max-error 0.01
 "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" detect_holes.py
 ```
 
+### Running Hole Replacement Tool
+
+```bash
+# Basic hole replacement workflow
+python detect_holes.py model.step --output holes.json
+python replace_holes.py model.step --holes-json holes.json
+
+# Custom target diameter
+python replace_holes.py model.step --holes-json holes.json --target-diameter 4.2
+
+# Manual Z range for stepped holes
+python replace_holes.py model.step --holes-json holes.json --z-top 5.55 --z-bottom -0.1
+
+# Custom output filename
+python replace_holes.py model.step --holes-json holes.json --output fixed_model.step
+
+# Windows with full Python path
+"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" replace_holes.py model.step --holes-json holes.json
+```
+
 ### Testing
 
 Manual testing workflow:
@@ -65,9 +85,10 @@ meshtobody.bat test.stl -f iges
 # Test large meshes (if available)
 meshtobody.bat large_mesh.stl --no-skip-large
 
-# Test hole detection on converted STEP files
+# Test hole detection and replacement on converted STEP files
 python detect_holes.py  # Default: process all *.step files with M4 holes (4.0-4.5 mm)
 python detect_holes.py converted.step --min-diameter 3.0 --max-diameter 5.0
+python replace_holes.py converted.step --holes-json holes.json --target-diameter 4.2
 ```
 
 ## Architecture
@@ -78,6 +99,7 @@ python detect_holes.py converted.step --min-diameter 3.0 --max-diameter 5.0
 - `meshtobody.bat` - Windows wrapper (auto-detects FreeCAD installation)
 - `meshtobody.sh` - Linux/Mac wrapper (auto-detects FreeCAD installation)
 - `detect_holes.py` - Cylindrical hole detection tool for STEP files
+- `replace_holes.py` - Hole replacement with analytical cylinders
 - `README.md` - User documentation
 - `CLAUDE.md` - This file
 
@@ -212,6 +234,20 @@ Standard Python modules:
 - `pathlib.Path` - Path manipulation
 - `json` - JSON serialization
 - `sys`, `math` - System utilities and math functions
+
+### Hole Replacement (`replace_holes.py`)
+
+Required Python packages:
+- `build123d` - CAD modeling library for cylinder creation and boolean operations
+- `numpy` - Numerical computing for vector calculations and rotations
+- `OCP.BRep`, `OCP.TopoDS` - OpenCASCADE Python bindings for compound geometry
+- `OCP.BRepAdaptor`, `OCP.GeomAbs` - Surface analysis and verification
+
+Standard Python modules:
+- `argparse` - CLI argument parsing
+- `pathlib.Path` - Path manipulation
+- `json` - JSON file processing
+- `sys`, `math` - System utilities and mathematical operations
 
 ## Wrapper Scripts
 

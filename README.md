@@ -236,6 +236,43 @@ python detect_holes.py --help
 
 **Requirements:** `build123d`, `numpy`
 
+### Hole Replacement (`replace_holes.py`)
+
+Replaces tessellated holes in STEP files with analytical cylindrical surfaces:
+
+```bash
+# First detect holes
+python detect_holes.py model.step --output holes.json
+
+# Then replace them with analytical cylinders  
+python replace_holes.py model.step --holes-json holes.json
+
+# Custom target diameter
+python replace_holes.py model.step --holes-json holes.json --target-diameter 4.2
+
+# Manual Z range control (for stepped holes)
+python replace_holes.py model.step --holes-json holes.json --z-top 5.55 --z-bottom -0.1
+
+# Show help
+python replace_holes.py --help
+```
+
+**Features:**
+- **Smart orientation**: Uses hole axis vectors for correct cylinder placement at any angle
+- **Automatic sizing**: Uses detected hole dimensions or custom target diameter
+- **Multi-directional support**: Handles holes in XY, ZY, XZ planes and arbitrary angles
+- **Boolean operation**: Creates compound cylinders and performs single boolean cut for reliability
+- **Verification**: Checks for analytical cylindrical surfaces in output
+- **Volume tracking**: Reports material removed vs. expected
+
+**Requirements:** `build123d`, `numpy`
+
+**Workflow:**
+1. Convert STL → STEP using `meshtobody.bat`
+2. Detect holes using `detect_holes.py` 
+3. Replace tessellated holes with analytical cylinders using `replace_holes.py`
+4. Result: CAD-compatible STEP file with proper cylindrical surfaces
+
 ## Links
 
 - **Original Macro Repository:** https://github.com/NSUBB/MeshToBody
