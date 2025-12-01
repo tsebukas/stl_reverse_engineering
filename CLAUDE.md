@@ -68,6 +68,25 @@ python replace_holes.py model.step --holes-json holes.json --output fixed_model.
 "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" replace_holes.py model.step --holes-json holes.json
 ```
 
+### Running Interactive Hole Processing (Recommended)
+
+```bash
+# Interactive mode with visual hole markers
+python interactive_holes.py model.step
+
+# Non-interactive mode for batch processing
+python interactive_holes.py model.step --no-visual --auto-all
+
+# Custom hole detection parameters
+python interactive_holes.py model.step --min-diameter 3.0 --max-diameter 5.0
+
+# Custom replacement parameters
+python interactive_holes.py model.step --target-diameter 4.2 --cylinder-length 15.0
+
+# Windows with full Python path
+"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py model.step
+```
+
 ### Testing
 
 Manual testing workflow:
@@ -85,7 +104,12 @@ meshtobody.bat test.stl -f iges
 # Test large meshes (if available)
 meshtobody.bat large_mesh.stl --no-skip-large
 
-# Test hole detection and replacement on converted STEP files
+# Test hole processing on converted STEP files
+
+# Recommended: Interactive workflow
+python interactive_holes.py converted.step
+
+# Traditional: Separate detection and replacement
 python detect_holes.py  # Default: process all *.step files with M4 holes (4.0-4.5 mm)
 python detect_holes.py converted.step --min-diameter 3.0 --max-diameter 5.0
 python replace_holes.py converted.step --holes-json holes.json --target-diameter 4.2
@@ -100,6 +124,7 @@ python replace_holes.py converted.step --holes-json holes.json --target-diameter
 - `meshtobody.sh` - Linux/Mac wrapper (auto-detects FreeCAD installation)
 - `detect_holes.py` - Cylindrical hole detection tool for STEP files
 - `replace_holes.py` - Hole replacement with analytical cylinders
+- `interactive_holes.py` - Combined visual hole processing workflow (recommended)
 - `README.md` - User documentation
 - `CLAUDE.md` - This file
 
@@ -248,6 +273,20 @@ Standard Python modules:
 - `pathlib.Path` - Path manipulation
 - `json` - JSON file processing
 - `sys`, `math` - System utilities and mathematical operations
+
+### Interactive Hole Processing (`interactive_holes.py`)
+
+Required Python packages:
+- `build123d` - CAD modeling library for geometry processing
+- `numpy` - Numerical computing for vector calculations
+- `ocp_vscode` - Visual display (optional, falls back to text mode)
+- All dependencies from detect_holes.py and replace_holes.py
+
+Standard Python modules:
+- `argparse` - CLI argument parsing
+- `pathlib.Path` - Path manipulation  
+- `sys`, `math` - System utilities
+- `select` - Input availability detection (Unix/Linux only)
 
 ## Wrapper Scripts
 

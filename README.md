@@ -236,6 +236,33 @@ python detect_holes.py --help
 
 **Requirements:** `build123d`, `numpy`
 
+### Interactive Hole Processing (`interactive_holes.py`) ⭐ **Recommended**
+
+Combined visual hole detection and replacement in a single streamlined workflow:
+
+```bash
+# Interactive mode with visual hole markers
+python interactive_holes.py model.step
+
+# Non-interactive mode (auto-select all holes)
+python interactive_holes.py model.step --no-visual --auto-all
+
+# Custom parameters
+python interactive_holes.py model.step --min-diameter 3.0 --max-diameter 5.0 --target-diameter 4.2
+
+# Show help
+python interactive_holes.py --help
+```
+
+**Features:**
+- **Visual hole markers**: Colored spheres show detected holes with ocp_vscode
+- **Interactive selection**: Choose specific holes to replace via numbered list
+- **Streamlined workflow**: No intermediate JSON files needed
+- **Smart defaults**: Auto-detects M4 holes (4.0-4.5 mm) by default
+- **Fallback modes**: Works without visual display or in batch processing
+
+**Requirements:** `build123d`, `numpy`, `ocp_vscode` (optional for visual display)
+
 ### Hole Replacement (`replace_holes.py`)
 
 Replaces tessellated holes in STEP files with analytical cylindrical surfaces:
@@ -267,7 +294,14 @@ python replace_holes.py --help
 
 **Requirements:** `build123d`, `numpy`
 
-**Workflow:**
+**Workflows:**
+
+**⭐ Streamlined (Recommended):**
+1. Convert STL → STEP using `meshtobody.bat`
+2. Process holes interactively using `interactive_holes.py`
+3. Result: CAD-compatible STEP file with proper cylindrical surfaces
+
+**Traditional (Multi-step):**
 1. Convert STL → STEP using `meshtobody.bat`
 2. Detect holes using `detect_holes.py` 
 3. Replace tessellated holes with analytical cylinders using `replace_holes.py`
