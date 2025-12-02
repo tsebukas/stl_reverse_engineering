@@ -118,6 +118,8 @@ python interactive_holes.py model.step --target-diameter 4.2 --cylinder-length 1
 & "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" add_sleeves.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step" --sleeve-thickness 0.25
 ```
 
+**Workflow:** Detects both analytical + tessellated holes → visual selection → replaces only selected tessellated holes → installs sleeves with 1:1 matching
+
 ### Testing
 
 Manual testing workflow:
@@ -164,7 +166,7 @@ python replace_holes.py converted.step --holes-json holes.json --target-diameter
 - `meshtobody.sh` - Linux/Mac wrapper (auto-detects FreeCAD installation)
 - `detect_holes.py` - Cylindrical hole detection tool for STEP files
 - `replace_holes.py` - Hole replacement with analytical cylinders
-- `add_sleeves.py` - Visual sleeve installation tool (NEW - recommended for sleeves)
+- `add_sleeves.py` - Visual sleeve installation tool (NEW - improved workflow with 1:1 hole matching)
 - `interactive_holes.py` - Combined visual hole processing workflow (recommended for hole replacement)
 - `README.md` - User documentation
 - `CLAUDE.md` - This file

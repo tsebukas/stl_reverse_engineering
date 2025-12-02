@@ -539,7 +539,8 @@ def display_holes_with_model(model: Solid, holes: List[Dict]) -> bool:
             # Print hole info with color
             colors = ["red", "green", "blue", "yellow", "cyan", "magenta", "orange", "purple"]
             color = colors[i % len(colors)]
-            print(f"  #{i+1}: {color} marker at ({center[0]:.2f}, {center[1]:.2f}, {center[2]:.2f}) - Ø{hole['diameter']:.2f} mm")
+            hole_type = hole.get('type', 'unknown')
+            print(f"  #{i+1}: {color} marker at ({center[0]:.2f}, {center[1]:.2f}, {center[2]:.2f}) - Ø{hole['diameter']:.2f} mm ({hole_type})")
         
         print("Using port 3939")
         print("++++")
@@ -632,8 +633,8 @@ def get_user_hole_selection(holes: List[Dict], auto_select_all: bool = False) ->
         return list(range(len(holes)))
     
     print()
-    print("  #   Diameter (mm)     X        Y        Z      Segments")
-    print("  " + "-" * 55)
+    print("  #   Diameter (mm)     X        Y        Z      Type        Segments")
+    print("  " + "-" * 70)
     
     for i, hole in enumerate(holes, 1):
         if hasattr(hole['center'], 'to_tuple'):
@@ -642,7 +643,8 @@ def get_user_hole_selection(holes: List[Dict], auto_select_all: bool = False) ->
             c = hole['center']
         # Handle both analytical and tessellated holes
         segments = hole.get('num_segments', hole.get('num_faces', 0))
-        print(f"{i:3d}     {hole['diameter']:7.2f}    {c[0]:7.2f}  {c[1]:7.2f}  {c[2]:7.2f}     {segments:3d}")
+        hole_type = hole.get('type', 'unknown')
+        print(f"{i:3d}     {hole['diameter']:7.2f}    {c[0]:7.2f}  {c[1]:7.2f}  {c[2]:7.2f}  {hole_type:10s}   {segments:3d}")
     
     print()
     print("Select which holes to install sleeves for:")
@@ -759,104 +761,153 @@ Examples:
     print()
     print(f"Detecting holes (Ø {args.min_diameter:.1f}-{args.max_diameter:.1f} mm)...")
     
-    # STEP 1: Try to find analytical cylinders first
+    # STEP 1: Find analytical cylinders
     print("Looking for analytical cylinders...")
+    analytical_holes = []
     try:
         # Calculate average target diameter for analytical search
         avg_target = (args.min_diameter + args.max_diameter) / 2
         analytical_faces = find_analytical_cylinders(model, avg_target, tolerance=0.25)
         
-        analytical_holes = []
         if analytical_faces:
             print(f"Found {len(analytical_faces)} analytical cylindrical faces")
             
             # Group coaxial faces into holes
             grouped_holes = group_coaxial_faces(analytical_faces)
-            print(f"Grouped into {len(grouped_holes)} unique holes")
+            print(f"Grouped into {len(grouped_holes)} unique analytical holes")
             
             # Analyze each hole group
             for hole_group in grouped_holes:
                 hole_info = analyze_analytical_hole(hole_group)
-                # Convert Vector objects to tuples for consistency
                 hole_info['center'] = hole_info['center'].to_tuple()
                 hole_info['axis'] = hole_info['axis'].to_tuple()
+                hole_info['type'] = 'analytical'
                 analytical_holes.append(hole_info)
         
-        # STEP 2: If no analytical cylinders found, detect tessellated holes and replace
-        if not analytical_holes:
-            print("No analytical cylinders found, trying tessellated detection...")
-            tessellated_holes = detect_tessellated_holes(
-                model,
-                min_diameter=args.min_diameter,
-                max_diameter=args.max_diameter,
-                max_error=args.max_error
-            )
-            
-            if not tessellated_holes:
-                print("No holes detected matching the criteria.")
-                return 0
-            
-            print(f"Found {len(tessellated_holes)} tessellated holes")
-            
-            # Replace tessellated holes with analytical cylinders
-            model = replace_tessellated_with_analytical(model, tessellated_holes, args.cylinder_length)
-            
-            # Now find analytical cylinders in the updated model
-            print("Detecting analytical cylinders in updated model...")
-            analytical_faces = find_analytical_cylinders(model, avg_target, tolerance=0.25)
-            
-            if analytical_faces:
-                grouped_holes = group_coaxial_faces(analytical_faces)
-                print(f"Found {len(grouped_holes)} analytical holes after replacement")
-                
-                for hole_group in grouped_holes:
-                    hole_info = analyze_analytical_hole(hole_group)
-                    # Convert Vector objects to tuples for consistency
-                    hole_info['center'] = hole_info['center'].to_tuple()
-                    hole_info['axis'] = hole_info['axis'].to_tuple()
-                    analytical_holes.append(hole_info)
+        # STEP 2: Find tessellated holes (don't replace yet)
+        print("Looking for tessellated holes...")
+        tessellated_holes = detect_tessellated_holes(
+            model,
+            min_diameter=args.min_diameter,
+            max_diameter=args.max_diameter,
+            max_error=args.max_error
+        )
         
-        final_holes = analytical_holes
+        # Mark tessellated holes
+        for hole in tessellated_holes:
+            hole['type'] = 'tessellated'
+        
+        print(f"Found {len(tessellated_holes)} tessellated holes")
+        
+        # Combine both types for display and selection
+        all_holes = analytical_holes + tessellated_holes
         
     except Exception as e:
         print(f"Error detecting holes: {e}")
         sys.exit(1)
     
-    if not final_holes:
+    if not all_holes:
         print("No holes detected matching the criteria.")
         return 0
     
-    print(f"Total holes found: {len(final_holes)}")
+    print(f"Total holes found: {len(all_holes)} ({len(analytical_holes)} analytical, {len(tessellated_holes)} tessellated)")
     
-    # Display visual interface if available and not disabled
+    # STEP 3: Display visual interface and get user selection
     if not args.no_visual:
-        visual_displayed = display_holes_with_model(model, final_holes)
+        visual_displayed = display_holes_with_model(model, all_holes)
         if not visual_displayed:
             print("Visual display not available. Using text interface only.")
     else:
         print("Visual display disabled by --no-visual flag.")
     
     # Get user selection for sleeve installation
-    selected_indices = get_user_hole_selection(final_holes, auto_select_all=args.auto_all)
+    selected_indices = get_user_hole_selection(all_holes, auto_select_all=args.auto_all)
     
     if not selected_indices:
         print("No holes selected for sleeve installation. Exiting.")
         return 0
     
     # Filter selected holes
-    selected_holes = [final_holes[i] for i in selected_indices]
+    selected_holes = [all_holes[i] for i in selected_indices]
     
-    print(f"\nProcessing {len(selected_holes)} selected holes for sleeve installation...")
+    # STEP 4: Replace tessellated holes with analytical cylinders for selected holes only
+    tessellated_selected = [hole for hole in selected_holes if hole.get('type') == 'tessellated']
+    analytical_selected = [hole for hole in selected_holes if hole.get('type') == 'analytical']
     
-    # STEP 3: Create sleeves for selected holes
+    if tessellated_selected:
+        print(f"\nReplacing {len(tessellated_selected)} selected tessellated holes with analytical cylinders...")
+        model = replace_tessellated_with_analytical(model, tessellated_selected, args.cylinder_length)
+        
+        # Re-detect analytical cylinders for the replaced holes
+        print("Re-detecting analytical cylinders in updated model...")
+        analytical_faces = find_analytical_cylinders(model, avg_target, tolerance=0.25)
+        
+        if analytical_faces:
+            grouped_holes = group_coaxial_faces(analytical_faces)
+            
+            # Find which analytical holes correspond to our selected tessellated holes
+            # Only keep ONE analytical hole for each tessellated hole
+            new_analytical_holes = []
+            used_tessellated_indices = set()
+            
+            for hole_group in grouped_holes:
+                hole_info = analyze_analytical_hole(hole_group)
+                hole_center = hole_info['center'].to_tuple()
+                
+                # Find the closest tessellated hole that hasn't been used yet
+                best_distance = float('inf')
+                best_tessellated_idx = None
+                
+                for i, tessellated_hole in enumerate(tessellated_selected):
+                    if i in used_tessellated_indices:
+                        continue  # This tessellated hole already matched
+                        
+                    tess_center = tessellated_hole['center']
+                    if hasattr(tess_center, 'to_tuple'):
+                        tess_center = tess_center.to_tuple()
+                    
+                    # Calculate distance between centers
+                    distance = ((hole_center[0] - tess_center[0])**2 + 
+                              (hole_center[1] - tess_center[1])**2 + 
+                              (hole_center[2] - tess_center[2])**2)**0.5
+                    
+                    # If close and closer than previous candidates
+                    if distance < 5.0 and distance < best_distance:
+                        best_distance = distance
+                        best_tessellated_idx = i
+                
+                # If we found a close match, add this analytical hole
+                if best_tessellated_idx is not None:
+                    tess_center = tessellated_selected[best_tessellated_idx]['center']
+                    if hasattr(tess_center, 'to_tuple'):
+                        tess_center = tess_center.to_tuple()
+                    
+                    
+                    hole_info['center'] = hole_info['center'].to_tuple()
+                    hole_info['axis'] = hole_info['axis'].to_tuple()
+                    hole_info['type'] = 'analytical'
+                    new_analytical_holes.append(hole_info)
+                    used_tessellated_indices.add(best_tessellated_idx)
+            
+            print(f"Found {len(new_analytical_holes)} analytical holes matching replaced tessellated holes")
+            all_selected_analytical = analytical_selected + new_analytical_holes
+        else:
+            print("Warning: Could not find analytical cylinders after replacement!")
+            all_selected_analytical = analytical_selected
+    else:
+        all_selected_analytical = analytical_selected
+    
+    print(f"\nProcessing {len(all_selected_analytical)} holes for sleeve installation...")
+    
+    # STEP 5: Create sleeves for selected holes
     sleeve_target_radius = args.sleeve_target_diameter / 2
     
     print(f"Creating sleeves to reduce hole diameter to Ø{args.sleeve_target_diameter:.1f}mm")
     print()
     
     sleeves = []
-    for i, hole in enumerate(selected_holes, 1):
-        print(f"  Sleeve {i}/{len(selected_holes)}: {hole['num_faces']} faces, "
+    for i, hole in enumerate(all_selected_analytical, 1):
+        print(f"  Sleeve {i}/{len(all_selected_analytical)}: {hole['num_faces']} faces, "
               f"length={hole['length']:.2f}mm, "
               f"axis=({hole['axis'][0]:.2f}, {hole['axis'][1]:.2f}, {hole['axis'][2]:.2f})")
         
@@ -906,7 +957,7 @@ Examples:
         export_step(result, str(output_path))
         print(f"\nSaved: {output_path}")
         print("SUCCESS: Sleeve installation completed successfully")
-        print(f"Holes processed: {len(selected_holes)}")
+        print(f"Holes processed: {len(all_selected_analytical)}")
         print(f"Sleeves installed: {len(sleeves)}")
         print(f"New hole diameter: Ø{args.sleeve_target_diameter:.1f}mm")
         return 0

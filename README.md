@@ -261,13 +261,13 @@ python add_sleeves.py --help
 ```
 
 **Features:**
-- **Proven workflow**: detect tessellated → replace with analytical → add sleeves (exact same logic as individual scripts)
-- **Visual hole markers**: Distinct colored spheres (red, green, blue, etc.) show detected holes with ocp_vscode
-- **Interactive selection**: Choose specific holes for sleeve installation via numbered list
-- **Smart naming**: Holes clearly labeled as "Hole 1", "Hole 2", etc. with color coding
+- **Proven workflow**: detect both analytical + tessellated → user selection → replace only selected tessellated → add sleeves
+- **Visual hole markers**: Distinct colored spheres show both hole types with ocp_vscode (analytical/tessellated labeled)
+- **Interactive selection**: Choose specific holes for sleeve installation from combined list
+- **Smart matching**: 1:1 correspondence between original tessellated holes and replacement analytical cylinders
 - **Accurate positioning**: Uses holeshrink.py exact analysis for sleeve placement and sizing
-- **Dual input support**: Works with both tessellated holes and analytical cylinders
-- **Real-time feedback**: Console shows hole positions, dimensions, and sleeve specifications
+- **Dual input support**: Detects both analytical cylinders and tessellated holes in same model
+- **Real-time feedback**: Console shows hole types, positions, dimensions, and sleeve specifications
 - **Conservative defaults**: Target Ø3.6mm inner diameter with smart wall thickness adjustment
 
 **Requirements:** `build123d`, `numpy`, `ocp_vscode` (optional for visual display)
