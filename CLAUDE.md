@@ -99,6 +99,25 @@ python interactive_holes.py model.step --target-diameter 4.2 --cylinder-length 1
 "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py model.step --sleeve-mode --no-visual --auto-all
 ```
 
+### Running Add Sleeves (NEW - Recommended for Sleeves)
+
+```bash
+# Interactive sleeve installation with visual hole markers
+"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" add_sleeves.py model.step
+
+# Custom hole detection parameters
+"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" add_sleeves.py model.step --min-diameter 3.0 --max-diameter 5.0
+
+# Custom sleeve parameters (target inner diameter and wall thickness)
+"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" add_sleeves.py model.step --sleeve-target-diameter 3.6 --sleeve-thickness 0.25
+
+# Batch sleeve installation (non-interactive)
+"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" add_sleeves.py model.step --no-visual --auto-all
+
+# Example with real filename (Windows PowerShell - use & operator for quoted paths)
+& "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" add_sleeves.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step" --sleeve-thickness 0.25
+```
+
 ### Testing
 
 Manual testing workflow:
@@ -124,7 +143,10 @@ python interactive_holes.py converted.step
 # Example with real converted file (Windows PowerShell)
 & "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step"
 
-# Test sleeve installation with visual display
+# Test sleeve installation with new add_sleeves.py (RECOMMENDED)
+& "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" add_sleeves.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step" --sleeve-thickness 0.25
+
+# Test sleeve installation with old interactive_holes.py
 & "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step" --sleeve-mode --sleeve-thickness 0.25
 
 # Traditional: Separate detection and replacement
@@ -142,7 +164,8 @@ python replace_holes.py converted.step --holes-json holes.json --target-diameter
 - `meshtobody.sh` - Linux/Mac wrapper (auto-detects FreeCAD installation)
 - `detect_holes.py` - Cylindrical hole detection tool for STEP files
 - `replace_holes.py` - Hole replacement with analytical cylinders
-- `interactive_holes.py` - Combined visual hole processing workflow (recommended)
+- `add_sleeves.py` - Visual sleeve installation tool (NEW - recommended for sleeves)
+- `interactive_holes.py` - Combined visual hole processing workflow (recommended for hole replacement)
 - `README.md` - User documentation
 - `CLAUDE.md` - This file
 

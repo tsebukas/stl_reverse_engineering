@@ -236,7 +236,43 @@ python detect_holes.py --help
 
 **Requirements:** `build123d`, `numpy`
 
-### Interactive Hole Processing (`interactive_holes.py`) ⭐ **Recommended**
+### Add Sleeves to Holes (`add_sleeves.py`) ⭐ **NEW - Recommended for Sleeve Installation**
+
+Visual hole detection and sleeve installation following proven workflow:
+
+```bash
+# Interactive mode with visual hole markers (Windows)
+"C:\Users\username\AppData\Local\Programs\Python\Python311\python.exe" add_sleeves.py model.step
+
+# Interactive mode with visual hole markers (Linux/Mac)  
+python add_sleeves.py model.step
+
+# Non-interactive mode (auto-select all holes)
+python add_sleeves.py model.step --no-visual --auto-all
+
+# Custom hole detection parameters
+python add_sleeves.py model.step --min-diameter 3.0 --max-diameter 5.0
+
+# Custom sleeve parameters
+python add_sleeves.py model.step --sleeve-target-diameter 3.6 --sleeve-thickness 0.25
+
+# Show help
+python add_sleeves.py --help
+```
+
+**Features:**
+- **Proven workflow**: detect tessellated → replace with analytical → add sleeves (exact same logic as individual scripts)
+- **Visual hole markers**: Distinct colored spheres (red, green, blue, etc.) show detected holes with ocp_vscode
+- **Interactive selection**: Choose specific holes for sleeve installation via numbered list
+- **Smart naming**: Holes clearly labeled as "Hole 1", "Hole 2", etc. with color coding
+- **Accurate positioning**: Uses holeshrink.py exact analysis for sleeve placement and sizing
+- **Dual input support**: Works with both tessellated holes and analytical cylinders
+- **Real-time feedback**: Console shows hole positions, dimensions, and sleeve specifications
+- **Conservative defaults**: Target Ø3.6mm inner diameter with smart wall thickness adjustment
+
+**Requirements:** `build123d`, `numpy`, `ocp_vscode` (optional for visual display)
+
+### Interactive Hole Processing (`interactive_holes.py`) ⭐ **Recommended for Hole Replacement**
 
 Combined visual hole detection and replacement in a single streamlined workflow:
 
