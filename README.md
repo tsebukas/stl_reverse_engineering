@@ -256,15 +256,24 @@ python interactive_holes.py model.step --min-diameter 3.0 --max-diameter 5.0
 # Custom replacement parameters
 python interactive_holes.py model.step --target-diameter 4.2 --cylinder-length 15.0
 
+# Sleeve mode to reduce hole diameter (add material)
+python interactive_holes.py model.step --sleeve-mode
+
+# Custom sleeve parameters  
+python interactive_holes.py model.step --sleeve-mode --sleeve-target-diameter 3.6 --sleeve-thickness 0.25
+
 # Show help
 python interactive_holes.py --help
 ```
 
 **Features:**
+- **Dual-mode operation**: Choose between hole replacement (remove material) or sleeve installation (add material)
 - **Visual hole markers**: Distinct colored spheres (red, green, blue, etc.) show detected holes with ocp_vscode
-- **Interactive selection**: Choose specific holes to replace via numbered list in console
+- **Interactive selection**: Choose specific holes to process via numbered list in console
 - **Smart naming**: Holes clearly labeled as "Hole 1", "Hole 2", etc. with color coding
-- **Streamlined workflow**: No intermediate JSON files needed - direct detection to replacement
+- **Sleeve functionality**: Install sleeves to reduce hole diameter (e.g., 4.2mm → 3.6mm inner diameter)
+- **Automatic wall thickness**: Adjusts sleeve outer diameter to ensure minimum wall thickness
+- **Streamlined workflow**: No intermediate JSON files needed - direct detection to processing
 - **Smart defaults**: Auto-detects M4 holes (4.0-4.5 mm) by default
 - **Fallback modes**: Works without visual display or in batch processing environments
 - **Real-time feedback**: Console shows hole positions, diameters, and processing status

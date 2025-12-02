@@ -261,6 +261,104 @@ def create_compound_from_cylinders(cylinders: List[Solid]) -> Solid:
         return None
 
 
+def create_sleeve_for_hole(hole: Dict, sleeve_target_diameter: float, min_thickness: float = 0.5) -> Optional[Solid]:
+    """Create a sleeve insert for a hole to reduce its diameter."""
+    try:
+        center = hole['center']
+        axis = hole.get('axis', [0, 0, 1])  # Default to Z axis
+        original_radius = hole['diameter'] / 2
+        sleeve_inner_radius = sleeve_target_diameter / 2
+        
+        # Calculate sleeve outer radius (ensure minimum wall thickness)
+        required_outer_radius = sleeve_inner_radius + min_thickness
+        sleeve_outer_radius = max(original_radius, required_outer_radius)
+        
+        # Calculate wall thickness
+        wall_thickness = sleeve_outer_radius - sleeve_inner_radius
+        
+        # Check if sleeve is physically possible (with small tolerance for floating point)
+        if wall_thickness < min_thickness - 0.01:
+            print(f"  WARNING: Sleeve too thin (wall thickness {wall_thickness:.2f}mm < {min_thickness:.1f}mm) for hole Ø{hole['diameter']:.2f}mm -> Ø{sleeve_target_diameter:.2f}mm")
+            return None
+        
+        # Estimate sleeve length (similar to cylinder length calculation)
+        sleeve_length = 10.0  # Default length
+        
+        # Create sleeve using build123d
+        with BuildPart() as sleeve_part:
+            # Create outer cylinder
+            with BuildSketch(Plane(origin=Vector(*center), z_dir=Vector(*axis))) as sk:
+                Circle(sleeve_outer_radius)
+            extrude(amount=sleeve_length/2, both=True)
+            
+            # Subtract inner cylinder
+            with BuildSketch(Plane(origin=Vector(*center), z_dir=Vector(*axis))) as sk:
+                Circle(sleeve_inner_radius)
+            extrude(amount=sleeve_length/2 + 0.1, both=True, mode=Mode.SUBTRACT)
+        
+        return sleeve_part.part
+        
+    except Exception as e:
+        print(f"Error creating sleeve: {e}")
+        return None
+
+
+def create_sleeves_for_holes(holes: List[Dict], sleeve_target_diameter: float, min_thickness: float = 0.5) -> List[Solid]:
+    """Create sleeve inserts for multiple holes."""
+    sleeves = []
+    
+    print(f"Creating sleeves (Ø{sleeve_target_diameter:.1f}mm inner diameter)...")
+    
+    for i, hole in enumerate(holes, 1):
+        original_radius = hole['diameter'] / 2
+        sleeve_inner_radius = sleeve_target_diameter / 2
+        required_outer_radius = sleeve_inner_radius + min_thickness
+        sleeve_outer_radius = max(original_radius, required_outer_radius)
+        
+        print(f"  Sleeve {i}/{len(holes)} @ ({hole['center'][0]:.2f}, {hole['center'][1]:.2f}, {hole['center'][2]:.2f})")
+        print(f"    Original hole O{hole['diameter']:.2f}mm -> sleeve inner O{sleeve_target_diameter:.1f}mm, outer O{sleeve_outer_radius*2:.2f}mm")
+        
+        sleeve = create_sleeve_for_hole(hole, sleeve_target_diameter, min_thickness)
+        
+        if sleeve is not None:
+            sleeves.append(sleeve)
+        else:
+            print(f"  WARNING: Failed to create sleeve {i}")
+    
+    return sleeves
+
+
+def display_model_with_sleeves(model: Solid, sleeves: List[Solid]) -> bool:
+    """Display model with sleeves in different color."""
+    try:
+        # Import ocp_vscode
+        from ocp_vscode import show
+        print(f"\nDisplaying model with {len(sleeves)} sleeves...")
+        print("Sleeves are shown in red color.")
+        print("Using port 3939")
+        print("++++")
+        
+        # Create sleeve names
+        sleeve_names = [f"Sleeve {i+1}" for i in range(len(sleeves))]
+        
+        # Define colors (semi-transparent model, red sleeves)
+        model_color = (0.7, 0.7, 0.75, 0.4)  # Semi-transparent gray
+        sleeve_colors = [(0.9, 0.3, 0.2, 0.8)] * len(sleeves)  # Red sleeves
+        
+        # Show with proper names and colors
+        show(
+            model, *sleeves,
+            names=["Model"] + sleeve_names,
+            colors=[model_color] + sleeve_colors
+        )
+        
+        return True
+        
+    except Exception as e:
+        print(f"Visual display not available: {e}")
+        return False
+
+
 def verify_cylinders(model: Solid, expected_count: int, expected_diameter: float, tolerance: float = 0.1) -> bool:
     """Verify that the expected number of analytical cylinders exist in the model."""
     try:
@@ -381,6 +479,30 @@ def display_holes_with_model(model: Solid, holes: List[Dict]) -> bool:
         return False
 
 
+def get_user_action_choice(sleeve_mode: bool = False) -> str:
+    """Ask user what action to take with detected holes."""
+    if sleeve_mode:
+        return 'sleeve'
+    
+    print("\nChoose action for detected holes:")
+    print("  1. Replace holes with analytical cylinders (remove material)")
+    print("  2. Install sleeves to reduce hole diameter (add material)")
+    print()
+    
+    try:
+        choice = input("Enter choice (1 or 2): ").strip()
+        if choice == '1':
+            return 'replace'
+        elif choice == '2':
+            return 'sleeve'
+        else:
+            print("Invalid choice, defaulting to hole replacement")
+            return 'replace'
+    except (EOFError, KeyboardInterrupt):
+        print("\nNo input available, defaulting to hole replacement")
+        return 'replace'
+
+
 def get_user_hole_selection(holes: List[Dict], auto_select_all: bool = False) -> List[int]:
     """Get user selection of which holes to process."""
     if not holes:
@@ -488,6 +610,12 @@ Examples:
                         help='Skip visual display (for non-interactive use)')
     parser.add_argument('--auto-all', action='store_true',
                         help='Automatically select all detected holes')
+    parser.add_argument('--sleeve-mode', action='store_true',
+                        help='Create sleeves to reduce hole diameter instead of replacing holes')
+    parser.add_argument('--sleeve-target-diameter', type=float, default=3.6,
+                        help='Target inner diameter for sleeves in mm (default: 3.6)')
+    parser.add_argument('--sleeve-thickness', type=float, default=0.5,
+                        help='Minimum sleeve wall thickness in mm (default: 0.5)')
     
     args = parser.parse_args()
     
@@ -541,11 +669,15 @@ Examples:
     else:
         print("Visual display disabled by --no-visual flag.")
     
-    # Get user selection
+    # Get user action choice (replace holes or create sleeves)
+    action = get_user_action_choice(sleeve_mode=args.sleeve_mode)
+    
+    # Get user selection  
     selected_indices = get_user_hole_selection(holes, auto_select_all=args.auto_all)
     
     if not selected_indices:
-        print("No holes selected for replacement. Exiting.")
+        action_word = "sleeve installation" if action == 'sleeve' else "replacement"
+        print(f"No holes selected for {action_word}. Exiting.")
         return 0
     
     # Filter selected holes
@@ -553,88 +685,142 @@ Examples:
     
     print(f"\nProcessing {len(selected_holes)} selected holes...")
     
-    # Determine target diameter
-    if args.target_diameter:
-        target_diameter = args.target_diameter
-    else:
-        target_diameter = np.mean([h['diameter'] for h in selected_holes])
-        print(f"Using average diameter: {target_diameter:.3f} mm")
-    
-    target_radius = target_diameter / 2
-    cylinder_length = args.cylinder_length
-    
-    print(f"Target diameter: {target_diameter:.3f} mm")
-    print(f"Cylinder length: {cylinder_length:.2f} mm")
-    print()
-    
-    # Create cylinders for selected holes
-    print("Creating cylinders...")
-    cylinders = []
-    for i, hole in enumerate(selected_holes):
-        print(f"  Cylinder {i+1}/{len(selected_holes)} @ ({hole['center'][0]:.2f}, {hole['center'][1]:.2f}, {hole['center'][2]:.2f})")
+    if action == 'sleeve':
+        # Sleeve mode
+        sleeve_target_diameter = args.sleeve_target_diameter
+        sleeve_thickness = args.sleeve_thickness
         
-        cylinder = create_cylinder_at_position(
-            hole['center'][0], hole['center'][1], hole['center'][2],
-            hole['axis'], target_radius, cylinder_length
-        )
+        print(f"Creating sleeves to reduce hole diameter to Ø{sleeve_target_diameter:.1f}mm")
+        print(f"Minimum wall thickness: {sleeve_thickness:.1f}mm")
+        print()
         
-        if cylinder is not None:
-            cylinders.append(cylinder)
-        else:
-            print(f"  WARNING: Failed to create cylinder {i+1}")
-    
-    if not cylinders:
-        print("Error: No cylinders created")
-        return 1
-    
-    print(f"Successfully created {len(cylinders)} cylinders")
-    print()
-    
-    # Perform boolean operation
-    print("Performing boolean cut operation...")
-    try:
-        original_volume = model.volume
+        # Create sleeves for selected holes
+        sleeves = create_sleeves_for_holes(selected_holes, sleeve_target_diameter, sleeve_thickness)
         
-        # Create compound of all cylinders
-        combined_tool = create_compound_from_cylinders(cylinders)
-        
-        if combined_tool is None:
-            print("Error: Failed to create compound tool")
+        if not sleeves:
+            print("Error: No sleeves created")
             return 1
         
-        # Single boolean operation
-        result = model - combined_tool
+        print(f"Successfully created {len(sleeves)} sleeves")
+        print()
         
-        result_volume = result.volume
-        volume_diff = original_volume - result_volume
-        expected_volume = len(cylinders) * np.pi * (target_radius**2) * cylinder_length
+        # Combine model with sleeves
+        print("Combining model with sleeves...")
+        try:
+            original_volume = model.volume
+            
+            # Add sleeves to model
+            result = model
+            for sleeve in sleeves:
+                result = result + sleeve
+            
+            result_volume = result.volume
+            volume_added = result_volume - original_volume
+            
+            print(f"  Original volume: {original_volume:.2f} mm³")
+            print(f"  Result volume: {result_volume:.2f} mm³") 
+            print(f"  Volume added: {volume_added:.2f} mm³")
+            
+        except Exception as e:
+            print(f"Error combining model with sleeves: {e}")
+            return 1
         
-        print(f"  Original volume: {original_volume:.2f} mm³")
-        print(f"  Result volume: {result_volume:.2f} mm³")
-        print(f"  Volume removed: {volume_diff:.2f} mm³")
+        # Display result with sleeves if visual is enabled
+        if not args.no_visual:
+            display_model_with_sleeves(model, sleeves)
         
-    except Exception as e:
-        print(f"Error during boolean operation: {e}")
-        return 1
+        # Update output filename for sleeve mode
+        if not args.output:
+            output_path = step_path.with_stem(step_path.stem + "_with_sleeves")
+        
+    else:
+        # Original hole replacement mode
+        # Determine target diameter
+        if args.target_diameter:
+            target_diameter = args.target_diameter
+        else:
+            target_diameter = np.mean([h['diameter'] for h in selected_holes])
+            print(f"Using average diameter: {target_diameter:.3f} mm")
+        
+        target_radius = target_diameter / 2
+        cylinder_length = args.cylinder_length
+        
+        print(f"Target diameter: {target_diameter:.3f} mm")
+        print(f"Cylinder length: {cylinder_length:.2f} mm")
+        print()
+        
+        # Create cylinders for selected holes
+        print("Creating cylinders...")
+        cylinders = []
+        for i, hole in enumerate(selected_holes):
+            print(f"  Cylinder {i+1}/{len(selected_holes)} @ ({hole['center'][0]:.2f}, {hole['center'][1]:.2f}, {hole['center'][2]:.2f})")
+            
+            cylinder = create_cylinder_at_position(
+                hole['center'][0], hole['center'][1], hole['center'][2],
+                hole['axis'], target_radius, cylinder_length
+            )
+            
+            if cylinder is not None:
+                cylinders.append(cylinder)
+            else:
+                print(f"  WARNING: Failed to create cylinder {i+1}")
+        
+        if not cylinders:
+            print("Error: No cylinders created")
+            return 1
+        
+        print(f"Successfully created {len(cylinders)} cylinders")
+        print()
+        
+        # Perform boolean operation
+        print("Performing boolean cut operation...")
+        try:
+            original_volume = model.volume
+            
+            # Create compound of all cylinders
+            combined_tool = create_compound_from_cylinders(cylinders)
+            
+            if combined_tool is None:
+                print("Error: Failed to create compound tool")
+                return 1
+            
+            # Single boolean operation
+            result = model - combined_tool
+            
+            result_volume = result.volume
+            volume_diff = original_volume - result_volume
+            expected_volume = len(cylinders) * np.pi * (target_radius**2) * cylinder_length
+            
+            print(f"  Original volume: {original_volume:.2f} mm³")
+            print(f"  Result volume: {result_volume:.2f} mm³")
+            print(f"  Volume removed: {volume_diff:.2f} mm³")
+            
+        except Exception as e:
+            print(f"Error during boolean operation: {e}")
+            return 1
+        
+        print()
+        
+        # Verify result for hole replacement
+        print("Verifying result...")
+        success = verify_cylinders(result, len(selected_holes), target_diameter)
+        print()
     
-    print()
-    
-    # Verify result
-    print("Verifying result...")
-    success = verify_cylinders(result, len(selected_holes), target_diameter)
-    print()
-    
-    # Export result
+    # Export result (common for both sleeve and hole replacement)
     try:
         export_step(result, str(output_path))
         print(f"Saved: {output_path}")
         
-        if success:
-            print("SUCCESS: Hole replacement completed successfully")
+        if action == 'sleeve':
+            print("SUCCESS: Sleeve installation completed successfully")
             return 0
         else:
-            print("WARNING: Hole replacement completed with warnings")
-            return 1
+            if success:
+                print("SUCCESS: Hole replacement completed successfully")
+                return 0
+            else:
+                print("WARNING: Hole replacement completed with warnings")
+                return 1
             
     except Exception as e:
         print(f"Error saving result: {e}")

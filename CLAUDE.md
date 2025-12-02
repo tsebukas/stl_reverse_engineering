@@ -88,6 +88,15 @@ python interactive_holes.py model.step --target-diameter 4.2 --cylinder-length 1
 
 # Example with real filename (Windows PowerShell - use & operator for quoted paths)
 & "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step"
+
+# Sleeve mode to install sleeves for hole diameter reduction (add material)
+"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py model.step --sleeve-mode
+
+# Custom sleeve parameters (target inner diameter and wall thickness)
+"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py model.step --sleeve-mode --sleeve-target-diameter 3.6 --sleeve-thickness 0.25
+
+# Batch sleeve installation (non-interactive)
+"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py model.step --sleeve-mode --no-visual --auto-all
 ```
 
 ### Testing
@@ -114,6 +123,9 @@ python interactive_holes.py converted.step
 
 # Example with real converted file (Windows PowerShell)
 & "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step"
+
+# Test sleeve installation with visual display
+& "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step" --sleeve-mode --sleeve-thickness 0.25
 
 # Traditional: Separate detection and replacement
 python detect_holes.py  # Default: process all *.step files with M4 holes (4.0-4.5 mm)
