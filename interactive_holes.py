@@ -319,14 +319,21 @@ def display_holes_with_model(model: Solid, holes: List[Dict]) -> bool:
         # Create hole markers
         markers = create_hole_markers(holes, marker_radius=1.0)
         
-        # Display model and markers
-        objects_to_show = [model]
-        
-        # Add markers with different colors
+        # Define colors (use ocp_vscode compatible color names)
         colors = ["red", "green", "blue", "yellow", "orange", "purple", "cyan", "magenta"]
+        
+        # Create show objects with proper naming and colors
+        show_objects = []
+        
+        # Add main model
+        show_objects.append(("Model", model))
+        
+        # Add each hole marker with specific color and name
         for i, marker in enumerate(markers):
             color = colors[i % len(colors)]
-            objects_to_show.append((marker, color))
+            hole_name = f"Hole {i+1}"
+            # Create colored marker object
+            show_objects.append((hole_name, marker, color))
         
         print(f"\nDisplaying model with {len(holes)} hole markers...")
         print("Hole markers are colored spheres at hole centers.")
@@ -335,7 +342,38 @@ def display_holes_with_model(model: Solid, holes: List[Dict]) -> bool:
             center = hole['center']
             print(f"  #{i+1}: {color} marker at ({center[0]:.2f}, {center[1]:.2f}, {center[2]:.2f}) - Ø{hole['diameter']:.2f} mm")
         
-        show(*objects_to_show)
+        # Use ocp_vscode with names and colors parameters (like universal_holeshrink.py)
+        marker_names = [f"Hole {i+1}" for i in range(len(markers))]
+        
+        # Define distinct colors for each hole (RGBA format)
+        marker_colors = []
+        for i in range(len(markers)):
+            # Use HSV color cycling for distinct colors
+            hue = (i * 0.15) % 1.0  # Rotate through colors
+            
+            # Convert HSV to RGB (simple approximation)
+            if hue < 0.166:
+                color = (1.0, hue * 6, 0.0, 0.8)  # Red to Yellow
+            elif hue < 0.333:
+                color = ((0.333 - hue) * 6, 1.0, 0.0, 0.8)  # Yellow to Green
+            elif hue < 0.5:
+                color = (0.0, 1.0, (hue - 0.333) * 6, 0.8)  # Green to Cyan
+            elif hue < 0.666:
+                color = (0.0, (0.666 - hue) * 6, 1.0, 0.8)  # Cyan to Blue
+            elif hue < 0.833:
+                color = ((hue - 0.666) * 6, 0.0, 1.0, 0.8)  # Blue to Magenta
+            else:
+                color = (1.0, 0.0, (1.0 - hue) * 6, 0.8)  # Magenta to Red
+            
+            marker_colors.append(color)
+        
+        # Show with proper names and colors
+        show(
+            model, *markers,
+            names=["Model"] + marker_names,
+            colors=[(0.7, 0.7, 0.75, 0.4)] + marker_colors  # Semi-transparent model + colored markers
+        )
+        
         return True
         
     except Exception as e:
@@ -362,9 +400,11 @@ def get_user_hole_selection(holes: List[Dict], auto_select_all: bool = False) ->
     # Check if we're running in interactive mode
     try:
         # Test if stdin is available for input
-        import select
         import sys
-        if not select.select([sys.stdin], [], [], 0):
+        # Windows PowerShell/CMD check - stdin.isatty() is more reliable
+        if hasattr(sys.stdin, 'isatty') and sys.stdin.isatty():
+            auto_select_all = False  # We're in a real terminal
+        else:
             auto_select_all = True
     except:
         auto_select_all = True

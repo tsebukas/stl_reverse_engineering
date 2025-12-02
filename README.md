@@ -241,25 +241,33 @@ python detect_holes.py --help
 Combined visual hole detection and replacement in a single streamlined workflow:
 
 ```bash
-# Interactive mode with visual hole markers
+# Interactive mode with visual hole markers (Windows)
+"C:\Users\username\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py model.step
+
+# Interactive mode with visual hole markers (Linux/Mac)  
 python interactive_holes.py model.step
 
 # Non-interactive mode (auto-select all holes)
 python interactive_holes.py model.step --no-visual --auto-all
 
-# Custom parameters
-python interactive_holes.py model.step --min-diameter 3.0 --max-diameter 5.0 --target-diameter 4.2
+# Custom hole detection parameters
+python interactive_holes.py model.step --min-diameter 3.0 --max-diameter 5.0
+
+# Custom replacement parameters
+python interactive_holes.py model.step --target-diameter 4.2 --cylinder-length 15.0
 
 # Show help
 python interactive_holes.py --help
 ```
 
 **Features:**
-- **Visual hole markers**: Colored spheres show detected holes with ocp_vscode
-- **Interactive selection**: Choose specific holes to replace via numbered list
-- **Streamlined workflow**: No intermediate JSON files needed
+- **Visual hole markers**: Distinct colored spheres (red, green, blue, etc.) show detected holes with ocp_vscode
+- **Interactive selection**: Choose specific holes to replace via numbered list in console
+- **Smart naming**: Holes clearly labeled as "Hole 1", "Hole 2", etc. with color coding
+- **Streamlined workflow**: No intermediate JSON files needed - direct detection to replacement
 - **Smart defaults**: Auto-detects M4 holes (4.0-4.5 mm) by default
-- **Fallback modes**: Works without visual display or in batch processing
+- **Fallback modes**: Works without visual display or in batch processing environments
+- **Real-time feedback**: Console shows hole positions, diameters, and processing status
 
 **Requirements:** `build123d`, `numpy`, `ocp_vscode` (optional for visual display)
 

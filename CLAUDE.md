@@ -71,7 +71,7 @@ python replace_holes.py model.step --holes-json holes.json --output fixed_model.
 ### Running Interactive Hole Processing (Recommended)
 
 ```bash
-# Interactive mode with visual hole markers
+# Interactive mode with visual hole markers and distinct colors (red, green, blue, etc.)
 python interactive_holes.py model.step
 
 # Non-interactive mode for batch processing
@@ -80,11 +80,14 @@ python interactive_holes.py model.step --no-visual --auto-all
 # Custom hole detection parameters
 python interactive_holes.py model.step --min-diameter 3.0 --max-diameter 5.0
 
-# Custom replacement parameters
+# Custom replacement parameters  
 python interactive_holes.py model.step --target-diameter 4.2 --cylinder-length 15.0
 
-# Windows with full Python path
+# Windows with full Python path (recommended for Windows users)
 "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py model.step
+
+# Example with real filename (Windows PowerShell - use & operator for quoted paths)
+& "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step"
 ```
 
 ### Testing
@@ -106,8 +109,11 @@ meshtobody.bat large_mesh.stl --no-skip-large
 
 # Test hole processing on converted STEP files
 
-# Recommended: Interactive workflow
+# Recommended: Interactive workflow with visual hole markers
 python interactive_holes.py converted.step
+
+# Example with real converted file (Windows PowerShell)
+& "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step"
 
 # Traditional: Separate detection and replacement
 python detect_holes.py  # Default: process all *.step files with M4 holes (4.0-4.5 mm)
