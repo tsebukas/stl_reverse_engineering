@@ -179,21 +179,24 @@ def detect_tessellated_holes(model: Solid, min_diameter: float = 4.0, max_diamet
 # === STEP 2: HOLE REPLACEMENT (from replace_holes.py) ===
 
 def create_cylinder_at_position(x: float, y: float, z: float, axis: List[float], radius: float, length: float) -> Solid:
-    """Create a cylinder at specified position with given axis direction and length."""
+    """Create a cylinder centered at specified position with given axis direction and length.
+
+    The cylinder is centered at (x, y, z), extending length/2 in both directions along the axis.
+    """
     try:
         # Normalize axis vector
         axis_vec = np.array(axis)
         axis_vec = axis_vec / np.linalg.norm(axis_vec)
-        
-        # Create cylinder along Z axis first
+
+        # Create cylinder along Z axis, centered at origin (extends from -length/2 to +length/2)
         with BuildPart() as cyl:
-            with BuildSketch(Plane.XY):
+            with BuildSketch(Plane.XY.offset(-length/2)):
                 Circle(radius)
             extrude(amount=length)
-        
+
         # Calculate rotation to align with axis direction
         z_axis = np.array([0, 0, 1])
-        
+
         # If axis is already aligned with Z, no rotation needed
         if np.allclose(axis_vec, z_axis) or np.allclose(axis_vec, -z_axis):
             if np.dot(axis_vec, z_axis) < 0:
@@ -204,20 +207,20 @@ def create_cylinder_at_position(x: float, y: float, z: float, axis: List[float],
             # Calculate rotation axis (cross product)
             rotation_axis = np.cross(z_axis, axis_vec)
             rotation_axis = rotation_axis / np.linalg.norm(rotation_axis)
-            
+
             # Calculate rotation angle
             cos_angle = np.dot(z_axis, axis_vec)
             angle = math.degrees(math.acos(np.clip(cos_angle, -1.0, 1.0)))
-            
+
             # Apply rotation
             rotation_axis_build123d = Vector(*rotation_axis)
             cylinder = cyl.part.rotate(Axis(origin=Vector(0, 0, 0), direction=rotation_axis_build123d), angle)
-        
-        # Translate to final position
+
+        # Translate to final position (cylinder center is now at x, y, z)
         cylinder = cylinder.translate(Vector(x, y, z))
-        
+
         return cylinder
-        
+
     except Exception as e:
         print(f"Error creating cylinder: {e}")
         return None
@@ -364,10 +367,20 @@ def find_analytical_cylinders(model: Solid, target_diameter: float, tolerance: f
     return hole_faces
 
 
-def group_coaxial_faces(faces_info: List[Dict], axis_tolerance: float = 0.5, proximity_tolerance: float = 2.0) -> List[List[Dict]]:
-    """Group cylindrical faces that share the same axis and are spatially close."""
+def group_coaxial_faces(faces_info: List[Dict], axis_tolerance: float = 0.5, proximity_tolerance: float = 2.0, debug: bool = False) -> List[List[Dict]]:
+    """Group cylindrical faces that share the same axis and are spatially close.
+
+    Uses face centers to determine if faces belong to the same hole.
+    Two faces belong to the same hole if:
+    1. Their axes are parallel
+    2. Their face centers lie on the same axis line (within tolerance)
+    3. They are spatially close to each other
+    """
     holes = []
     used = set()
+
+    if debug:
+        print(f"   DEBUG: Grouping {len(faces_info)} faces with axis_tol={axis_tolerance}, prox_tol={proximity_tolerance}")
 
     for i, face1 in enumerate(faces_info):
         if i in used:
@@ -378,8 +391,10 @@ def group_coaxial_faces(faces_info: List[Dict], axis_tolerance: float = 0.5, pro
         used.add(i)
 
         axis1 = face1['axis_vector']
-        point1 = face1['axis_point']
         center1 = face1['face_center']
+
+        if debug:
+            print(f"   DEBUG: Starting group from face {i}: center=({center1.X:.2f}, {center1.Y:.2f}, {center1.Z:.2f})")
 
         # Find all faces coaxial with this one AND spatially close
         for j, face2 in enumerate(faces_info):
@@ -387,32 +402,46 @@ def group_coaxial_faces(faces_info: List[Dict], axis_tolerance: float = 0.5, pro
                 continue
 
             axis2 = face2['axis_vector']
-            point2 = face2['axis_point']
             center2 = face2['face_center']
 
             # Check if axes are parallel (or anti-parallel)
             axis_parallel = abs(abs(axis1.dot(axis2)) - 1.0) < 0.01
 
             if axis_parallel:
-                # Check if axes are coincident (same line in space)
-                # Vector from point1 to point2
-                p1_to_p2 = point2 - point1
+                # Check if face centers lie on the same axis line
+                # Vector from center1 to center2
+                center_diff = center2 - center1
+                center_distance = center_diff.length
 
-                # Cross product should be zero if points are on the same line
-                cross = axis1.cross(p1_to_p2)
-                distance = cross.length
+                if center_distance < 0.01:
+                    # Centers are essentially the same point - same hole
+                    hole_group.append(face2)
+                    used.add(j)
+                    if debug:
+                        print(f"   DEBUG:   Added face {j} (same center)")
+                else:
+                    # Check if center_diff is parallel to axis (centers on same line)
+                    # Cross product of axis and center_diff should be zero if parallel
+                    cross = axis1.cross(center_diff)
+                    perpendicular_distance = cross.length
 
-                if distance < axis_tolerance:
-                    # Axes are coincident, now check spatial proximity
-                    # Calculate distance between face centers along the axis
-                    center_diff = center2 - center1
-                    distance_3d = center_diff.length
+                    if debug and perpendicular_distance < axis_tolerance:
+                        print(f"   DEBUG:   Face {j}: perp_dist={perpendicular_distance:.3f}, center_dist={center_distance:.2f}")
 
-                    # Only group if faces are close together
-                    if distance_3d < proximity_tolerance:
-                        hole_group.append(face2)
-                        used.add(j)
+                    # The perpendicular distance from center2 to the axis through center1
+                    # If this is small, centers are on the same axis line
+                    if perpendicular_distance < axis_tolerance:
+                        # Centers are on the same axis line, now check proximity
+                        if center_distance < proximity_tolerance:
+                            hole_group.append(face2)
+                            used.add(j)
+                            if debug:
+                                print(f"   DEBUG:   Added face {j} (on axis, close)")
+                        elif debug:
+                            print(f"   DEBUG:   Rejected face {j} (on axis but too far: {center_distance:.2f} > {proximity_tolerance})")
 
+        if debug:
+            print(f"   DEBUG: Group has {len(hole_group)} faces")
         holes.append(hole_group)
 
     return holes
