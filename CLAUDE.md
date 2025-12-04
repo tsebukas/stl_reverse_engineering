@@ -44,8 +44,8 @@ python detect_holes.py --min-diameter 3.0 --max-diameter 5.0
 # Custom error threshold
 python detect_holes.py --max-error 0.01
 
-# Windows with full Python path
-"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" detect_holes.py
+# Windows with full Python path (adjust path to your Python installation)
+python detect_holes.py
 ```
 
 ### Running Hole Replacement Tool
@@ -64,8 +64,8 @@ python replace_holes.py model.step --holes-json holes.json --z-top 5.55 --z-bott
 # Custom output filename
 python replace_holes.py model.step --holes-json holes.json --output fixed_model.step
 
-# Windows with full Python path
-"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" replace_holes.py model.step --holes-json holes.json
+# Windows with full Python path (adjust path to your Python installation)
+python replace_holes.py model.step --holes-json holes.json
 ```
 
 ### Running Interactive Hole Processing (Recommended)
@@ -83,39 +83,36 @@ python interactive_holes.py model.step --min-diameter 3.0 --max-diameter 5.0
 # Custom replacement parameters  
 python interactive_holes.py model.step --target-diameter 4.2 --cylinder-length 15.0
 
-# Windows with full Python path (recommended for Windows users)
-"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py model.step
-
-# Example with real filename (Windows PowerShell - use & operator for quoted paths)
-& "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step"
+# Example with real filename (use quotes for paths with spaces)
+python interactive_holes.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step"
 
 # Sleeve mode to install sleeves for hole diameter reduction (add material)
-"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py model.step --sleeve-mode
+python interactive_holes.py model.step --sleeve-mode
 
 # Custom sleeve parameters (target inner diameter and wall thickness)
-"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py model.step --sleeve-mode --sleeve-target-diameter 3.6 --sleeve-thickness 0.25
+python interactive_holes.py model.step --sleeve-mode --sleeve-target-diameter 3.6 --sleeve-thickness 0.25
 
 # Batch sleeve installation (non-interactive)
-"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py model.step --sleeve-mode --no-visual --auto-all
+python interactive_holes.py model.step --sleeve-mode --no-visual --auto-all
 ```
 
 ### Running Add Sleeves (NEW - Recommended for Sleeves)
 
 ```bash
 # Interactive sleeve installation with visual hole markers
-"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" add_sleeves.py model.step
+python add_sleeves.py model.step
 
 # Custom hole detection parameters
-"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" add_sleeves.py model.step --min-diameter 3.0 --max-diameter 5.0
+python add_sleeves.py model.step --min-diameter 3.0 --max-diameter 5.0
 
 # Custom sleeve parameters (target inner diameter and wall thickness)
-"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" add_sleeves.py model.step --sleeve-target-diameter 3.6 --sleeve-thickness 0.25
+python add_sleeves.py model.step --sleeve-target-diameter 3.6 --sleeve-thickness 0.25
 
 # Batch sleeve installation (non-interactive)
-"C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" add_sleeves.py model.step --no-visual --auto-all
+python add_sleeves.py model.step --no-visual --auto-all
 
-# Example with real filename (Windows PowerShell - use & operator for quoted paths)
-& "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" add_sleeves.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step" --sleeve-thickness 0.25
+# Example with real filename (use quotes for paths with spaces)
+python add_sleeves.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step" --sleeve-thickness 0.25
 ```
 
 **Workflow:** Detects both analytical + tessellated holes → visual selection → replaces only selected tessellated holes → installs sleeves with 1:1 matching
@@ -142,14 +139,14 @@ meshtobody.bat large_mesh.stl --no-skip-large
 # Recommended: Interactive workflow with visual hole markers
 python interactive_holes.py converted.step
 
-# Example with real converted file (Windows PowerShell)
-& "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step"
+# Example with real converted file
+python interactive_holes.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step"
 
 # Test sleeve installation with new add_sleeves.py (RECOMMENDED)
-& "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" add_sleeves.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step" --sleeve-thickness 0.25
+python add_sleeves.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step" --sleeve-thickness 0.25
 
 # Test sleeve installation with old interactive_holes.py
-& "C:\Users\kask\AppData\Local\Programs\Python\Python311\python.exe" interactive_holes.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step" --sleeve-mode --sleeve-thickness 0.25
+python interactive_holes.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step" --sleeve-mode --sleeve-thickness 0.25
 
 # Traditional: Separate detection and replacement
 python detect_holes.py  # Default: process all *.step files with M4 holes (4.0-4.5 mm)
@@ -273,6 +270,15 @@ The tool maintains clean state:
 - `fusion_solids()` - Combines multiple solids into one
 - `cleanup_interims()` - Removes temporary objects from document
 
+### Sleeve Installation (`add_sleeves.py`)
+- `main()` - CLI entry point with argparse
+- `detect_all_holes()` - Detects both analytical cylinders and tessellated holes
+- `create_hole_markers()` - Creates colored sphere markers for visual display
+- `get_user_selection()` - Interactive hole selection from console
+- `replace_tessellated_holes()` - Replaces selected tessellated holes with analytical cylinders
+- `install_sleeves()` - Adds sleeve geometry with 1:1 hole matching
+- `create_sleeve()` - Creates individual sleeve (hollow cylinder) geometry
+
 ## Dependencies
 
 ### MeshToBody CLI (`meshtobody_cli.py`)
@@ -327,9 +333,22 @@ Required Python packages:
 
 Standard Python modules:
 - `argparse` - CLI argument parsing
-- `pathlib.Path` - Path manipulation  
+- `pathlib.Path` - Path manipulation
 - `sys`, `math` - System utilities
 - `select` - Input availability detection (Unix/Linux only)
+
+### Add Sleeves (`add_sleeves.py`)
+
+Required Python packages:
+- `build123d` - CAD modeling library for sleeve creation and boolean operations
+- `numpy` - Numerical computing for vector calculations
+- `ocp_vscode` - Visual display (optional, falls back to text mode)
+- `OCP.BRepAdaptor`, `OCP.GeomAbs` - OpenCASCADE surface analysis
+
+Standard Python modules:
+- `argparse` - CLI argument parsing
+- `pathlib.Path` - Path manipulation
+- `sys`, `math` - System utilities
 
 ## Wrapper Scripts
 
@@ -346,7 +365,7 @@ Standard Python modules:
 
 ## Version Information
 
-- **Current Version**: 2.1.0 (2025-11-28)
+- **Current Version**: 2.2.0 (2025-12-04)
 - **Python Shebang**: `#!/usr/bin/env python3`
 - **License**: GPL-3.0-or-later
 - **Original Author**: NSUBB (DesignWeaver3D)
@@ -354,8 +373,16 @@ Standard Python modules:
 ## Development Environment
 
 - **Required FreeCAD Version**: 0.20 or later
-- **Python Version**: 3.x (must use FreeCAD's Python interpreter)
 - **Platform**: Cross-platform (Windows, Linux, Mac)
+
+**Two Python Environments Required:**
+
+| Tool | Python Environment | Key Packages |
+|------|-------------------|--------------|
+| `meshtobody_cli.py` | FreeCAD's Python (`bin\python.exe`) | FreeCAD, Mesh, Part, PartDesign |
+| `detect_holes.py`, `replace_holes.py`, `interactive_holes.py`, `add_sleeves.py` | System Python 3.x | build123d, numpy, ocp_vscode |
+
+This is a critical architectural distinction - mesh-to-solid conversion requires FreeCAD's embedded Python, while hole processing tools use standard Python with the build123d CAD library.
 
 No automated test suite. Use manual testing workflow documented above.
 
