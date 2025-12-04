@@ -26,77 +26,7 @@ meshtobody.bat *.stl
 "C:\Program Files\FreeCAD 1.0\bin\python.exe" meshtobody_cli.py input.stl
 ```
 
-### Running Hole Detection Tool
-
-```bash
-# Default: Process all *.step files with M4 hole detection (4.0-4.5 mm)
-python detect_holes.py
-
-# Single file with specific diameter range
-python detect_holes.py model.step --min-diameter 4.0 --max-diameter 4.5
-
-# Batch processing with JSON output (includes source filenames)
-python detect_holes.py --output all_holes.json
-
-# Custom diameter range for all files
-python detect_holes.py --min-diameter 3.0 --max-diameter 5.0
-
-# Custom error threshold
-python detect_holes.py --max-error 0.01
-
-# Windows with full Python path (adjust path to your Python installation)
-python detect_holes.py
-```
-
-### Running Hole Replacement Tool
-
-```bash
-# Basic hole replacement workflow
-python detect_holes.py model.step --output holes.json
-python replace_holes.py model.step --holes-json holes.json
-
-# Custom target diameter
-python replace_holes.py model.step --holes-json holes.json --target-diameter 4.2
-
-# Manual Z range for stepped holes
-python replace_holes.py model.step --holes-json holes.json --z-top 5.55 --z-bottom -0.1
-
-# Custom output filename
-python replace_holes.py model.step --holes-json holes.json --output fixed_model.step
-
-# Windows with full Python path (adjust path to your Python installation)
-python replace_holes.py model.step --holes-json holes.json
-```
-
-### Running Interactive Hole Processing (Recommended)
-
-```bash
-# Interactive mode with visual hole markers and distinct colors (red, green, blue, etc.)
-python interactive_holes.py model.step
-
-# Non-interactive mode for batch processing
-python interactive_holes.py model.step --no-visual --auto-all
-
-# Custom hole detection parameters
-python interactive_holes.py model.step --min-diameter 3.0 --max-diameter 5.0
-
-# Custom replacement parameters  
-python interactive_holes.py model.step --target-diameter 4.2 --cylinder-length 15.0
-
-# Example with real filename (use quotes for paths with spaces)
-python interactive_holes.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step"
-
-# Sleeve mode to install sleeves for hole diameter reduction (add material)
-python interactive_holes.py model.step --sleeve-mode
-
-# Custom sleeve parameters (target inner diameter and wall thickness)
-python interactive_holes.py model.step --sleeve-mode --sleeve-target-diameter 3.6 --sleeve-thickness 0.25
-
-# Batch sleeve installation (non-interactive)
-python interactive_holes.py model.step --sleeve-mode --no-visual --auto-all
-```
-
-### Running Add Sleeves (NEW - Recommended for Sleeves)
+### Running Add Sleeves Tool
 
 ```bash
 # Interactive sleeve installation with visual hole markers
@@ -115,7 +45,7 @@ python add_sleeves.py model.step --no-visual --auto-all
 python add_sleeves.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step" --sleeve-thickness 0.25
 ```
 
-**Workflow:** Detects both analytical + tessellated holes → visual selection → replaces only selected tessellated holes → installs sleeves with 1:1 matching
+**Workflow:** Detects both analytical + tessellated holes -> visual selection -> replaces selected tessellated holes with analytical cylinders -> installs sleeves with 1:1 matching
 
 ### Testing
 
@@ -134,24 +64,8 @@ meshtobody.bat test.stl -f iges
 # Test large meshes (if available)
 meshtobody.bat large_mesh.stl --no-skip-large
 
-# Test hole processing on converted STEP files
-
-# Recommended: Interactive workflow with visual hole markers
-python interactive_holes.py converted.step
-
-# Example with real converted file
-python interactive_holes.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step"
-
-# Test sleeve installation with new add_sleeves.py (RECOMMENDED)
-python add_sleeves.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step" --sleeve-thickness 0.25
-
-# Test sleeve installation with old interactive_holes.py
-python interactive_holes.py "HMG7.3 Creality OEM-CR10S-Ender3-5 2-Screw Mount V2.step" --sleeve-mode --sleeve-thickness 0.25
-
-# Traditional: Separate detection and replacement
-python detect_holes.py  # Default: process all *.step files with M4 holes (4.0-4.5 mm)
-python detect_holes.py converted.step --min-diameter 3.0 --max-diameter 5.0
-python replace_holes.py converted.step --holes-json holes.json --target-diameter 4.2
+# Test sleeve installation
+python add_sleeves.py "model.step" --sleeve-thickness 0.25
 ```
 
 ## Architecture
@@ -161,10 +75,7 @@ python replace_holes.py converted.step --holes-json holes.json --target-diameter
 - `meshtobody_cli.py` - Main Python script (runs with FreeCAD Python)
 - `meshtobody.bat` - Windows wrapper (auto-detects FreeCAD installation)
 - `meshtobody.sh` - Linux/Mac wrapper (auto-detects FreeCAD installation)
-- `detect_holes.py` - Cylindrical hole detection tool for STEP files
-- `replace_holes.py` - Hole replacement with analytical cylinders
-- `add_sleeves.py` - Visual sleeve installation tool (NEW - improved workflow with 1:1 hole matching)
-- `interactive_holes.py` - Combined visual hole processing workflow (recommended for hole replacement)
+- `add_sleeves.py` - Visual sleeve installation tool with hole detection
 - `README.md` - User documentation
 - `CLAUDE.md` - This file
 
@@ -196,10 +107,10 @@ python replace_holes.py converted.step --holes-json holes.json --target-diameter
 The conversion follows a multi-stage pipeline for each mesh:
 
 1. **Evaluation** (`evaluate_mesh`) - Determines strategy based on mesh properties:
-   - Multi-component meshes → fusion path
-   - Clean solid meshes → direct conversion
-   - Self-intersecting meshes → component splitting
-   - Invalid solid meshes → repair attempt
+   - Multi-component meshes -> fusion path
+   - Clean solid meshes -> direct conversion
+   - Self-intersecting meshes -> component splitting
+   - Invalid solid meshes -> repair attempt
 
 2. **Component Splitting** (`split_components_safe`) - Separates multi-component meshes into individual components using `Mesh.getSeparateComponents()`
 
@@ -210,9 +121,9 @@ The conversion follows a multi-stage pipeline for each mesh:
    - Only repairs solid meshes (skips overlapping meshes to avoid destructive changes)
 
 4. **Solid Conversion** (`convert_mesh_to_solid`) - Core conversion process:
-   - Mesh → Shape (using `makeShapeFromMesh`)
-   - Shape → Solid (using `Part.Solid`)
-   - Solid → Refined Solid (using `Part::Refine`)
+   - Mesh -> Shape (using `makeShapeFromMesh`)
+   - Shape -> Solid (using `Part.Solid`)
+   - Solid -> Refined Solid (using `Part::Refine`)
    - Pragmatic fallback: if refine fails, keeps unrefined solid
 
 5. **Fusion** (`fusion_solids`) - Combines multiple solids using `Part::MultiFuse`
@@ -230,10 +141,10 @@ The conversion follows a multi-stage pipeline for each mesh:
 - Allows parallel processing in the future
 
 **Filename generation**:
-- `input.stl` → `input.step` (default STEP format)
-- `input.stl -f stl` → `input_solid.stl` (avoids overwriting input)
-- `input.stl -f fcstd` → `input.FCStd` (FreeCAD native format)
-- `input.stl -f iges` → `input.iges` (legacy CAD format)
+- `input.stl` -> `input.step` (default STEP format)
+- `input.stl -f stl` -> `input_solid.stl` (avoids overwriting input)
+- `input.stl -f fcstd` -> `input.FCStd` (FreeCAD native format)
+- `input.stl -f iges` -> `input.iges` (legacy CAD format)
 - Special characters in filenames are sanitized for compatibility
 
 ### Cleanup Strategy
@@ -272,12 +183,12 @@ The tool maintains clean state:
 
 ### Sleeve Installation (`add_sleeves.py`)
 - `main()` - CLI entry point with argparse
-- `detect_all_holes()` - Detects both analytical cylinders and tessellated holes
-- `create_hole_markers()` - Creates colored sphere markers for visual display
-- `get_user_selection()` - Interactive hole selection from console
-- `replace_tessellated_holes()` - Replaces selected tessellated holes with analytical cylinders
-- `install_sleeves()` - Adds sleeve geometry with 1:1 hole matching
-- `create_sleeve()` - Creates individual sleeve (hollow cylinder) geometry
+- `detect_tessellated_holes()` - Detects cylindrical holes in tessellated geometry
+- `find_analytical_cylinders()` - Finds analytical cylindrical faces
+- `group_coaxial_faces()` - Groups cylinder faces belonging to same hole
+- `replace_tessellated_with_analytical()` - Replaces tessellated holes with analytical cylinders
+- `create_sleeve_for_hole()` - Creates individual sleeve (hollow cylinder) geometry
+- `display_holes_with_model()` - Visual display with ocp_vscode
 
 ## Dependencies
 
@@ -295,47 +206,6 @@ Standard Python modules:
 - `pathlib.Path` - Path manipulation
 - `time` - Performance timing
 - `sys`, `os` - System utilities
-
-### Hole Detection (`detect_holes.py`)
-
-Required Python packages:
-- `build123d` - CAD modeling library
-- `numpy` - Numerical computing
-- `OCP.BRepAdaptor` - OpenCASCADE Python bindings (comes with build123d)
-
-Standard Python modules:
-- `argparse` - CLI argument parsing
-- `pathlib.Path` - Path manipulation
-- `json` - JSON serialization
-- `sys`, `math` - System utilities and math functions
-
-### Hole Replacement (`replace_holes.py`)
-
-Required Python packages:
-- `build123d` - CAD modeling library for cylinder creation and boolean operations
-- `numpy` - Numerical computing for vector calculations and rotations
-- `OCP.BRep`, `OCP.TopoDS` - OpenCASCADE Python bindings for compound geometry
-- `OCP.BRepAdaptor`, `OCP.GeomAbs` - Surface analysis and verification
-
-Standard Python modules:
-- `argparse` - CLI argument parsing
-- `pathlib.Path` - Path manipulation
-- `json` - JSON file processing
-- `sys`, `math` - System utilities and mathematical operations
-
-### Interactive Hole Processing (`interactive_holes.py`)
-
-Required Python packages:
-- `build123d` - CAD modeling library for geometry processing
-- `numpy` - Numerical computing for vector calculations
-- `ocp_vscode` - Visual display (optional, falls back to text mode)
-- All dependencies from detect_holes.py and replace_holes.py
-
-Standard Python modules:
-- `argparse` - CLI argument parsing
-- `pathlib.Path` - Path manipulation
-- `sys`, `math` - System utilities
-- `select` - Input availability detection (Unix/Linux only)
 
 ### Add Sleeves (`add_sleeves.py`)
 
@@ -380,9 +250,9 @@ Standard Python modules:
 | Tool | Python Environment | Key Packages |
 |------|-------------------|--------------|
 | `meshtobody_cli.py` | FreeCAD's Python (`bin\python.exe`) | FreeCAD, Mesh, Part, PartDesign |
-| `detect_holes.py`, `replace_holes.py`, `interactive_holes.py`, `add_sleeves.py` | System Python 3.x | build123d, numpy, ocp_vscode |
+| `add_sleeves.py` | System Python 3.x | build123d, numpy, ocp_vscode |
 
-This is a critical architectural distinction - mesh-to-solid conversion requires FreeCAD's embedded Python, while hole processing tools use standard Python with the build123d CAD library.
+This is a critical architectural distinction - mesh-to-solid conversion requires FreeCAD's embedded Python, while sleeve installation uses standard Python with the build123d CAD library.
 
 No automated test suite. Use manual testing workflow documented above.
 
@@ -408,7 +278,7 @@ All core conversion logic is in the functions inherited from the original macro:
 
 ## Important Notes
 
-- **Critical**: Must use FreeCAD's Python interpreter (not system Python)
+- **Critical**: Must use FreeCAD's Python interpreter for meshtobody_cli.py (not system Python)
 - All paths are resolved to absolute before passing to FreeCAD
 - Each file is processed in separate FreeCAD document (memory isolation)
 - Output filenames are auto-generated from input names (no overwrites)
